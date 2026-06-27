@@ -1,0 +1,2666 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>Terra Earth - NASA Earth Science Mission Simulator</title>
+<style>
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800;900&family=JetBrains+Mono:wght@400;500;600;700&display=swap');
+
+* {
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0;
+}
+
+html, body {
+    height: 100%;
+    font-family: 'Inter', 'JetBrains Mono', monospace;
+    overflow: hidden;
+    background: linear-gradient(135deg, #0a0f1c 0%, #1a2332 25%, #2a3441 50%, #1a2332 75%, #0a0f1c 100%);
+    color: #e1e8f0;
+}
+
+body::before {
+    content: '';
+    position: fixed;
+    inset: 0;
+    background: 
+        radial-gradient(circle at 20% 30%, rgba(59, 130, 246, 0.1) 0%, transparent 50%),
+        radial-gradient(circle at 80% 70%, rgba(16, 185, 129, 0.08) 0%, transparent 50%),
+        linear-gradient(rgba(255,255,255,0.02) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(255,255,255,0.02) 1px, transparent 1px);
+    background-size: 100% 100%, 100% 100%, 80px 80px, 80px 80px;
+    animation: backgroundFlow 30s ease-in-out infinite;
+    pointer-events: none;
+    z-index: 0;
+}
+
+@keyframes backgroundFlow {
+    0%, 100% { opacity: 1; }
+    50% { opacity: 0.8; }
+}
+
+.game-container {
+    position: relative;
+    width: 100vw;
+    height: 100vh;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    z-index: 1;
+}
+
+#gameCanvas {
+    border: 2px solid rgba(59, 130, 246, 0.3);
+    border-radius: 20px;
+    box-shadow: 
+        0 0 60px rgba(59, 130, 246, 0.2),
+        0 0 120px rgba(16, 185, 129, 0.1),
+        inset 0 0 60px rgba(255, 255, 255, 0.02);
+    background: linear-gradient(135deg, #0f172a 0%, #1e293b 100%);
+    max-width: calc(100vw - 40px);
+    max-height: calc(100vh - 40px);
+    backdrop-filter: blur(10px);
+}
+
+.status-hud {
+    position: absolute;
+    top: 30px;
+    left: 30px;
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 20px;
+    z-index: 10;
+}
+
+.status-meter {
+    background: linear-gradient(135deg, rgba(15, 23, 42, 0.95) 0%, rgba(30, 41, 59, 0.92) 100%);
+    border: 1px solid rgba(59, 130, 246, 0.3);
+    border-radius: 16px;
+    padding: 20px;
+    min-width: 180px;
+    backdrop-filter: blur(20px);
+    box-shadow: 
+        0 8px 32px rgba(0, 0, 0, 0.3),
+        0 0 20px rgba(59, 130, 246, 0.1),
+        inset 0 1px 0 rgba(255, 255, 255, 0.1);
+    position: relative;
+    overflow: hidden;
+    transition: all 0.3s ease;
+}
+
+.status-meter:hover {
+    transform: translateY(-2px);
+    box-shadow: 
+        0 12px 40px rgba(0, 0, 0, 0.4),
+        0 0 25px rgba(59, 130, 246, 0.2),
+        inset 0 1px 0 rgba(255, 255, 255, 0.15);
+}
+
+.status-meter.critical {
+    border-color: rgba(239, 68, 68, 0.8);
+    animation: criticalPulse 2s ease-in-out infinite;
+}
+
+@keyframes criticalPulse {
+    0%, 100% { 
+        box-shadow: 
+            0 8px 32px rgba(239, 68, 68, 0.2),
+            0 0 20px rgba(239, 68, 68, 0.3);
+    }
+    50% { 
+        box-shadow: 
+            0 12px 40px rgba(239, 68, 68, 0.4),
+            0 0 30px rgba(239, 68, 68, 0.6);
+    }
+}
+
+.status-meter::before {
+    content: '';
+    position: absolute;
+    top: 0;
+    left: -100%;
+    width: 100%;
+    height: 100%;
+    background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.05), transparent);
+    animation: shimmer 3s infinite;
+}
+
+@keyframes shimmer {
+    0% { left: -100%; }
+    100% { left: 100%; }
+}
+
+.status-label {
+    font-size: 11px;
+    font-weight: 600;
+    margin-bottom: 12px;
+    color: rgba(148, 163, 184, 0.9);
+    text-transform: uppercase;
+    letter-spacing: 1px;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+
+.status-icon {
+    width: 16px;
+    height: 16px;
+    border-radius: 4px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 10px;
+}
+
+.status-bar {
+    width: 100%;
+    height: 8px;
+    background: linear-gradient(90deg, rgba(71, 85, 105, 0.3) 0%, rgba(51, 65, 85, 0.3) 100%);
+    border-radius: 8px;
+    overflow: hidden;
+    margin: 8px 0;
+    position: relative;
+    box-shadow: inset 0 2px 4px rgba(0, 0, 0, 0.2);
+}
+
+.status-fill {
+    height: 100%;
+    border-radius: 8px;
+    transition: all 0.6s cubic-bezier(0.4, 0, 0.2, 1);
+    position: relative;
+    overflow: hidden;
+}
+
+.status-fill::after {
+    content: '';
+    position: absolute;
+    top: 0;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    background: linear-gradient(90deg, transparent 0%, rgba(255, 255, 255, 0.2) 50%, transparent 100%);
+    animation: fillShine 2s ease-in-out infinite;
+}
+
+@keyframes fillShine {
+    0% { transform: translateX(-100%); }
+    100% { transform: translateX(100%); }
+}
+
+.status-fill.air {
+    background: linear-gradient(135deg, #06b6d4 0%, #0891b2 50%, #0e7490 100%);
+}
+
+.status-fill.energy {
+    background: linear-gradient(135deg, #fbbf24 0%, #f59e0b 50%, #d97706 100%);
+}
+
+.status-fill.community {
+    background: linear-gradient(135deg, #f97316 0%, #ea580c 50%, #c2410c 100%);
+}
+
+.status-fill.temperature {
+    background: linear-gradient(135deg, #10b981 0%, #059669 50%, #047857 100%);
+}
+
+.status-value {
+    font-size: 14px;
+    font-weight: 600;
+    color: #f1f5f9;
+    text-align: right;
+    font-feature-settings: 'tnum' 1;
+}
+
+.chapter-indicator {
+    position: absolute;
+    top: 30px;
+    left: 50%;
+    transform: translateX(-50%);
+    background: linear-gradient(135deg, rgba(15, 23, 42, 0.95) 0%, rgba(30, 41, 59, 0.92) 100%);
+    border: 1px solid rgba(59, 130, 246, 0.3);
+    border-radius: 12px;
+    padding: 12px 24px;
+    color: #3b82f6;
+    font-size: 12px;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 1px;
+    backdrop-filter: blur(20px);
+    box-shadow: 
+        0 8px 32px rgba(0, 0, 0, 0.3),
+        0 0 20px rgba(59, 130, 246, 0.1);
+    z-index: 10;
+}
+
+.difficulty-bar {
+    position: absolute;
+    top: 30px;
+    right: 30px;
+    background: linear-gradient(135deg, rgba(15, 23, 42, 0.95) 0%, rgba(30, 41, 59, 0.92) 100%);
+    border: 1px solid rgba(251, 191, 36, 0.3);
+    border-radius: 12px;
+    padding: 12px 20px;
+    color: #fbbf24;
+    font-size: 11px;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 1px;
+    backdrop-filter: blur(20px);
+    z-index: 10;
+}
+
+/* Data Panel Toggle */
+.data-panel-toggle {
+    position: absolute;
+    top: 90px;
+    right: 30px;
+    background: linear-gradient(135deg, rgba(15, 23, 42, 0.95) 0%, rgba(30, 41, 59, 0.92) 100%);
+    border: 1px solid rgba(16, 185, 129, 0.3);
+    border-radius: 12px;
+    padding: 8px 16px;
+    color: #10b981;
+    font-size: 11px;
+    font-weight: 600;
+    cursor: pointer;
+    backdrop-filter: blur(20px);
+    z-index: 10;
+    transition: all 0.2s ease;
+}
+
+.data-panel-toggle:hover {
+    background: linear-gradient(135deg, rgba(16, 185, 129, 0.1) 0%, rgba(5, 150, 105, 0.1) 100%);
+}
+
+/* Data Panel */
+.data-panel {
+    position: absolute;
+    top: 140px;
+    right: 30px;
+    width: 300px;
+    background: linear-gradient(135deg, rgba(15, 23, 42, 0.98) 0%, rgba(30, 41, 59, 0.95) 100%);
+    border: 1px solid rgba(16, 185, 129, 0.3);
+    border-radius: 16px;
+    padding: 20px;
+    backdrop-filter: blur(20px);
+    box-shadow: 0 20px 50px rgba(0, 0, 0, 0.5);
+    z-index: 15;
+}
+
+.data-panel.hidden {
+    display: none;
+}
+
+.data-panel h3 {
+    color: #10b981;
+    font-size: 14px;
+    font-weight: 700;
+    margin-bottom: 16px;
+    text-transform: uppercase;
+    letter-spacing: 1px;
+}
+
+.data-chart {
+    margin-bottom: 16px;
+}
+
+.chart-label {
+    font-size: 10px;
+    color: rgba(148, 163, 184, 0.8);
+    margin-bottom: 4px;
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+}
+
+.chart-bar {
+    height: 20px;
+    background: rgba(71, 85, 105, 0.3);
+    border-radius: 4px;
+    margin-bottom: 8px;
+    position: relative;
+    overflow: hidden;
+}
+
+.chart-fill {
+    height: 100%;
+    border-radius: 4px;
+    transition: width 0.8s ease;
+    position: relative;
+}
+
+.chart-fill.air { background: linear-gradient(90deg, #06b6d4, #0891b2); }
+.chart-fill.fire { background: linear-gradient(90deg, #dc2626, #991b1b); }
+.chart-fill.carbon { background: linear-gradient(90deg, #f59e0b, #d97706); }
+.chart-fill.temp { background: linear-gradient(90deg, #10b981, #047857); }
+
+.chart-value {
+    position: absolute;
+    right: 8px;
+    top: 50%;
+    transform: translateY(-50%);
+    font-size: 10px;
+    color: #f1f5f9;
+    font-weight: 600;
+}
+
+/* Educational Popup */
+.educational-popup {
+    position: fixed;
+    top: 50%;
+    left: 50%;
+    transform: translate(-50%, -50%);
+    width: 90%;
+    max-width: 600px;
+    background: linear-gradient(135deg, rgba(15, 23, 42, 0.98) 0%, rgba(30, 41, 59, 0.95) 100%);
+    border: 1px solid rgba(59, 130, 246, 0.3);
+    border-radius: 20px;
+    padding: 32px;
+    backdrop-filter: blur(20px);
+    box-shadow: 0 25px 60px rgba(0, 0, 0, 0.6);
+    z-index: 30;
+    text-align: center;
+}
+
+.educational-popup.hidden {
+    display: none;
+}
+
+.popup-instrument {
+    font-size: 48px;
+    margin-bottom: 16px;
+}
+
+.popup-title {
+    color: #3b82f6;
+    font-size: 24px;
+    font-weight: 800;
+    margin-bottom: 8px;
+    text-transform: uppercase;
+    letter-spacing: 1px;
+}
+
+.popup-subtitle {
+    color: rgba(148, 163, 184, 0.9);
+    font-size: 14px;
+    font-weight: 500;
+    margin-bottom: 24px;
+    text-transform: uppercase;
+    letter-spacing: 1px;
+}
+
+.popup-fact {
+    color: #e2e8f0;
+    font-size: 16px;
+    line-height: 1.6;
+    margin-bottom: 24px;
+}
+
+.popup-sdg {
+    background: linear-gradient(135deg, rgba(16, 185, 129, 0.1) 0%, rgba(5, 150, 105, 0.1) 100%);
+    border: 1px solid rgba(16, 185, 129, 0.3);
+    border-radius: 12px;
+    padding: 16px;
+    margin-bottom: 24px;
+}
+
+.sdg-title {
+    color: #10b981;
+    font-size: 12px;
+    font-weight: 700;
+    margin-bottom: 8px;
+    text-transform: uppercase;
+    letter-spacing: 1px;
+}
+
+.sdg-text {
+    color: #e2e8f0;
+    font-size: 14px;
+    line-height: 1.5;
+}
+
+.popup-buttons {
+    display: flex;
+    gap: 16px;
+    justify-content: center;
+}
+
+.popup-btn {
+    background: linear-gradient(135deg, #3b82f6 0%, #2563eb 100%);
+    border: none;
+    border-radius: 12px;
+    color: white;
+    padding: 12px 24px;
+    font-size: 12px;
+    font-weight: 600;
+    cursor: pointer;
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+    transition: all 0.2s ease;
+    text-decoration: none;
+    display: inline-block;
+}
+
+.popup-btn:hover {
+    transform: translateY(-2px);
+    box-shadow: 0 8px 25px rgba(59, 130, 246, 0.3);
+}
+
+.popup-btn.secondary {
+    background: linear-gradient(135deg, rgba(71, 85, 105, 0.8) 0%, rgba(51, 65, 85, 0.8) 100%);
+}
+
+/* Timeline Screen */
+.timeline-screen {
+    position: fixed;
+    inset: 0;
+    background: linear-gradient(135deg, rgba(0, 0, 0, 0.95) 0%, rgba(15, 23, 42, 0.95) 100%);
+    z-index: 25;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    backdrop-filter: blur(20px);
+}
+
+.timeline-screen.hidden {
+    display: none;
+}
+
+.timeline-content {
+    max-width: 800px;
+    padding: 40px;
+    text-align: center;
+}
+
+.timeline-title {
+    font-size: 48px;
+    font-weight: 900;
+    background: linear-gradient(135deg, #3b82f6 0%, #10b981 50%, #06b6d4 100%);
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    background-clip: text;
+    margin-bottom: 24px;
+    text-transform: uppercase;
+    letter-spacing: 2px;
+}
+
+.timeline-items {
+    display: grid;
+    gap: 24px;
+    margin: 40px 0;
+}
+
+.timeline-item {
+    background: linear-gradient(135deg, rgba(59, 130, 246, 0.1) 0%, rgba(16, 185, 129, 0.1) 100%);
+    border: 1px solid rgba(59, 130, 246, 0.3);
+    border-radius: 16px;
+    padding: 24px;
+}
+
+.timeline-year {
+    color: #3b82f6;
+    font-size: 24px;
+    font-weight: 800;
+    margin-bottom: 8px;
+}
+
+.timeline-text {
+    color: #e2e8f0;
+    font-size: 16px;
+    line-height: 1.5;
+}
+
+.continue-btn {
+    background: linear-gradient(135deg, #10b981 0%, #059669 100%);
+    border: none;
+    border-radius: 16px;
+    color: white;
+    padding: 16px 40px;
+    font-size: 16px;
+    font-weight: 700;
+    cursor: pointer;
+    text-transform: uppercase;
+    letter-spacing: 1px;
+    transition: all 0.3s ease;
+    box-shadow: 0 8px 32px rgba(16, 185, 129, 0.3);
+}
+
+.continue-btn:hover {
+    transform: translateY(-3px);
+    box-shadow: 0 12px 40px rgba(16, 185, 129, 0.4);
+}
+
+/* Credits Screen */
+.credits-screen {
+    position: fixed;
+    inset: 0;
+    background: linear-gradient(135deg, rgba(0, 0, 0, 0.95) 0%, rgba(15, 23, 42, 0.95) 100%);
+    z-index: 25;
+    overflow-y: auto;
+    padding: 40px;
+    backdrop-filter: blur(20px);
+}
+
+.credits-screen.hidden {
+    display: none;
+}
+
+.credits-content {
+    max-width: 800px;
+    margin: 0 auto;
+}
+
+.credits-title {
+    font-size: 48px;
+    font-weight: 900;
+    background: linear-gradient(135deg, #3b82f6 0%, #10b981 50%, #06b6d4 100%);
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    background-clip: text;
+    margin-bottom: 32px;
+    text-align: center;
+    text-transform: uppercase;
+    letter-spacing: 2px;
+}
+
+.credits-section {
+    background: linear-gradient(135deg, rgba(15, 23, 42, 0.8) 0%, rgba(30, 41, 59, 0.8) 100%);
+    border: 1px solid rgba(59, 130, 246, 0.3);
+    border-radius: 16px;
+    padding: 24px;
+    margin-bottom: 24px;
+}
+
+.credits-section h3 {
+    color: #3b82f6;
+    font-size: 20px;
+    font-weight: 700;
+    margin-bottom: 16px;
+    text-transform: uppercase;
+    letter-spacing: 1px;
+}
+
+.credits-section p {
+    color: #e2e8f0;
+    font-size: 14px;
+    line-height: 1.6;
+    margin-bottom: 12px;
+}
+
+.instrument-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+    gap: 16px;
+    margin: 16px 0;
+}
+
+.instrument-card {
+    background: linear-gradient(135deg, rgba(71, 85, 105, 0.3) 0%, rgba(51, 65, 85, 0.3) 100%);
+    border: 1px solid rgba(71, 85, 105, 0.5);
+    border-radius: 12px;
+    padding: 16px;
+    text-align: center;
+}
+
+.instrument-name {
+    color: #10b981;
+    font-size: 14px;
+    font-weight: 700;
+    margin-bottom: 8px;
+    text-transform: uppercase;
+}
+
+.instrument-desc {
+    color: rgba(148, 163, 184, 0.9);
+    font-size: 12px;
+    line-height: 1.4;
+}
+
+.close-credits {
+    background: linear-gradient(135deg, #3b82f6 0%, #2563eb 100%);
+    border: none;
+    border-radius: 12px;
+    color: white;
+    padding: 12px 24px;
+    font-size: 12px;
+    font-weight: 600;
+    cursor: pointer;
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+    transition: all 0.2s ease;
+    display: block;
+    margin: 32px auto 0;
+}
+
+.close-credits:hover {
+    transform: translateY(-2px);
+    box-shadow: 0 8px 25px rgba(59, 130, 246, 0.3);
+}
+
+/* Replay Panel */
+.replay-panel {
+    position: fixed;
+    bottom: 30px;
+    left: 50%;
+    transform: translateX(-50%);
+    background: linear-gradient(135deg, rgba(15, 23, 42, 0.95) 0%, rgba(30, 41, 59, 0.92) 100%);
+    border: 1px solid rgba(59, 130, 246, 0.3);
+    border-radius: 16px;
+    padding: 20px;
+    backdrop-filter: blur(20px);
+    z-index: 20;
+    display: flex;
+    gap: 16px;
+    align-items: center;
+}
+
+.replay-panel.hidden {
+    display: none;
+}
+
+.replay-btn {
+    background: linear-gradient(135deg, #8b5cf6 0%, #7c3aed 100%);
+    border: none;
+    border-radius: 8px;
+    color: white;
+    padding: 8px 16px;
+    font-size: 11px;
+    font-weight: 600;
+    cursor: pointer;
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+    transition: all 0.2s ease;
+}
+
+.replay-btn:hover {
+    transform: translateY(-1px);
+    box-shadow: 0 4px 12px rgba(139, 92, 246, 0.3);
+}
+
+.dialogue-box {
+    position: absolute;
+    left: 30px;
+    right: 30px;
+    bottom: 30px;
+    background: linear-gradient(135deg, rgba(15, 23, 42, 0.98) 0%, rgba(30, 41, 59, 0.95) 100%);
+    border: 1px solid rgba(59, 130, 246, 0.3);
+    border-radius: 20px;
+    padding: 24px;
+    backdrop-filter: blur(20px);
+    box-shadow: 
+        0 20px 50px rgba(0, 0, 0, 0.5),
+        0 0 40px rgba(59, 130, 246, 0.1),
+        inset 0 1px 0 rgba(255, 255, 255, 0.1);
+    z-index: 5;
+    display: flex;
+    flex-direction: column;
+    max-height: 300px;
+}
+
+.speaker-info {
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    margin-bottom: 16px;
+    padding-bottom: 16px;
+    border-bottom: 1px solid rgba(71, 85, 105, 0.3);
+}
+
+.speaker-avatar {
+    width: 48px;
+    height: 48px;
+    border-radius: 12px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 20px;
+    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.3);
+    position: relative;
+    overflow: hidden;
+}
+
+.speaker-avatar::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(135deg, rgba(255, 255, 255, 0.1) 0%, transparent 100%);
+    border-radius: 12px;
+}
+
+.speaker-details {
+    flex: 1;
+}
+
+.speaker-name {
+    color: #3b82f6;
+    font-size: 14px;
+    font-weight: 700;
+    margin-bottom: 4px;
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+}
+
+.speaker-role {
+    color: rgba(148, 163, 184, 0.8);
+    font-size: 11px;
+    font-weight: 500;
+    text-transform: uppercase;
+    letter-spacing: 1px;
+}
+
+.dialogue-text {
+    font-size: 14px;
+    color: #e2e8f0;
+    margin-bottom: 20px;
+    line-height: 1.6;
+    font-weight: 400;
+}
+
+.choice-navigation {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    background: linear-gradient(135deg, rgba(71, 85, 105, 0.2) 0%, rgba(51, 65, 85, 0.2) 100%);
+    border: 1px solid rgba(71, 85, 105, 0.3);
+    border-radius: 12px;
+    padding: 16px;
+    margin-bottom: 16px;
+}
+
+.nav-button {
+    background: linear-gradient(135deg, #3b82f6 0%, #2563eb 100%);
+    border: none;
+    border-radius: 8px;
+    color: white;
+    padding: 8px 16px;
+    font-size: 11px;
+    font-weight: 600;
+    cursor: pointer;
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+    transition: all 0.2s ease;
+    box-shadow: 0 2px 8px rgba(59, 130, 246, 0.3);
+}
+
+.nav-button:hover:not(:disabled) {
+    transform: translateY(-1px);
+    box-shadow: 0 4px 12px rgba(59, 130, 246, 0.4);
+}
+
+.nav-button:disabled {
+    background: linear-gradient(135deg, rgba(71, 85, 105, 0.5) 0%, rgba(51, 65, 85, 0.5) 100%);
+    cursor: not-allowed;
+    opacity: 0.5;
+    box-shadow: none;
+}
+
+.choice-display {
+    flex: 1;
+    text-align: center;
+    margin: 0 20px;
+}
+
+.choice-counter {
+    color: rgba(148, 163, 184, 0.8);
+    font-size: 10px;
+    font-weight: 600;
+    margin-bottom: 12px;
+    text-transform: uppercase;
+    letter-spacing: 1px;
+}
+
+.current-choice {
+    background: linear-gradient(135deg, rgba(16, 185, 129, 0.1) 0%, rgba(5, 150, 105, 0.1) 100%);
+    border: 1px solid rgba(16, 185, 129, 0.3);
+    border-radius: 12px;
+    padding: 16px;
+    margin-bottom: 12px;
+}
+
+.choice-text {
+    color: #10b981;
+    font-size: 13px;
+    font-weight: 500;
+    margin-bottom: 12px;
+    line-height: 1.4;
+}
+
+.choice-impacts {
+    display: flex;
+    justify-content: center;
+    gap: 12px;
+    flex-wrap: wrap;
+}
+
+.impact-positive {
+    color: #10b981;
+    background: rgba(16, 185, 129, 0.1);
+    padding: 4px 8px;
+    border-radius: 6px;
+    font-size: 10px;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+}
+
+.impact-negative {
+    color: #ef4444;
+    background: rgba(239, 68, 68, 0.1);
+    padding: 4px 8px;
+    border-radius: 6px;
+    font-size: 10px;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+}
+
+.execute-button {
+    background: linear-gradient(135deg, #10b981 0%, #059669 100%);
+    border: 1px solid rgba(16, 185, 129, 0.5);
+    border-radius: 12px;
+    color: white;
+    padding: 0px 32px;
+    font-size: 12px;
+    font-weight: 700;
+    cursor: pointer;
+    text-transform: uppercase;
+    letter-spacing: 1px;
+    align-self: center;
+    transition: all 0.2s ease;
+    box-shadow: 0 4px 16px rgba(16, 185, 129, 0.3);
+}
+
+.execute-button:hover {
+    transform: translateY(-2px);
+    box-shadow: 0 6px 20px rgba(16, 185, 129, 0.4);
+}
+
+.menu-screen {
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(135deg, 
+        rgba(15, 23, 42, 0.95) 0%, 
+        rgba(30, 41, 59, 0.92) 25%,
+        rgba(71, 85, 105, 0.95) 50%,
+        rgba(30, 41, 59, 0.92) 75%,
+        rgba(15, 23, 42, 0.95) 100%);
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    z-index: 20;
+    backdrop-filter: blur(20px);
+}
+
+.menu-content {
+    text-align: center;
+    max-width: 600px;
+    padding: 40px;
+}
+
+.game-title {
+    font-size: 72px;
+    font-weight: 900;
+    background: linear-gradient(135deg, #3b82f6 0%, #10b981 50%, #06b6d4 100%);
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    background-clip: text;
+    margin-bottom: 24px;
+    animation: titleFloat 6s ease-in-out infinite;
+    letter-spacing: 2px;
+}
+
+@keyframes titleFloat {
+    0%, 100% { transform: translateY(0); }
+    50% { transform: translateY(-10px); }
+}
+
+.subtitle {
+    font-size: 18px;
+    font-weight: 500;
+    color: rgba(148, 163, 184, 0.9);
+    margin-bottom: 48px;
+    text-transform: uppercase;
+    letter-spacing: 3px;
+}
+
+.start-btn {
+    background: linear-gradient(135deg, #3b82f6 0%, #2563eb 100%);
+    border: 1px solid rgba(59, 130, 246, 0.5);
+    border-radius: 16px;
+    color: white;
+    padding: 16px 40px;
+    font-size: 16px;
+    font-weight: 700;
+    cursor: pointer;
+    text-transform: uppercase;
+    letter-spacing: 1px;
+    transition: all 0.3s ease;
+    box-shadow: 0 8px 32px rgba(59, 130, 246, 0.3);
+    margin: 8px;
+}
+
+.start-btn:hover {
+    transform: translateY(-3px);
+    box-shadow: 0 12px 40px rgba(59, 130, 246, 0.4);
+}
+
+.credits-btn {
+    background: linear-gradient(135deg, rgba(71, 85, 105, 0.8) 0%, rgba(51, 65, 85, 0.8) 100%);
+    border: 1px solid rgba(71, 85, 105, 0.5);
+    border-radius: 16px;
+    color: white;
+    padding: 16px 40px;
+    font-size: 16px;
+    font-weight: 700;
+    cursor: pointer;
+    text-transform: uppercase;
+    letter-spacing: 1px;
+    transition: all 0.3s ease;
+    box-shadow: 0 8px 32px rgba(71, 85, 105, 0.3);
+    margin: 8px;
+}
+
+.credits-btn:hover {
+    transform: translateY(-3px);
+    box-shadow: 0 12px 40px rgba(71, 85, 105, 0.4);
+}
+
+.controls-hint {
+    font-size: 12px;
+    color: rgba(148, 163, 184, 0.7);
+    margin-top: 32px;
+    font-weight: 400;
+}
+
+.mission-info {
+    font-size: 11px;
+    color: rgba(100, 116, 139, 0.8);
+    margin-top: 24px;
+    line-height: 1.5;
+}
+
+.difficulty-selector {
+    display: flex;
+    justify-content: center;
+    gap: 12px;
+    margin-top: 24px;
+}
+
+.difficulty-btn {
+    background: linear-gradient(135deg, rgba(71, 85, 105, 0.5) 0%, rgba(51, 65, 85, 0.5) 100%);
+    border: 1px solid rgba(71, 85, 105, 0.3);
+    border-radius: 8px;
+    color: rgba(148, 163, 184, 0.8);
+    padding: 8px 16px;
+    font-size: 11px;
+    font-weight: 600;
+    cursor: pointer;
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+    transition: all 0.2s ease;
+}
+
+.difficulty-btn.selected {
+    background: linear-gradient(135deg, #10b981 0%, #059669 100%);
+    border-color: rgba(16, 185, 129, 0.5);
+    color: white;
+    box-shadow: 0 4px 16px rgba(16, 185, 129, 0.3);
+}
+
+.warning-overlay {
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    transform: translate(-50%, -50%);
+    background: linear-gradient(135deg, rgba(239, 68, 68, 0.95) 0%, rgba(220, 38, 38, 0.95) 100%);
+    border: 1px solid rgba(239, 68, 68, 0.8);
+    border-radius: 16px;
+    color: white;
+    padding: 24px 40px;
+    font-size: 14px;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 1px;
+    animation: warningPulse 2s ease-in-out infinite;
+    z-index: 15;
+    text-align: center;
+    backdrop-filter: blur(20px);
+    box-shadow: 0 20px 50px rgba(239, 68, 68, 0.5);
+}
+
+@keyframes warningPulse {
+    0%, 100% { opacity: 0.9; transform: translate(-50%, -50%) scale(1); }
+    50% { opacity: 1; transform: translate(-50%, -50%) scale(1.02); }
+}
+
+.game-over-screen {
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(135deg, rgba(0, 0, 0, 0.95) 0%, rgba(15, 23, 42, 0.95) 100%);
+    z-index: 25;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    text-align: center;
+    flex-direction: column;
+    gap: 24px;
+    backdrop-filter: blur(20px);
+}
+
+.game-over-content {
+    max-width: 600px;
+    padding: 40px;
+}
+
+.game-over-title {
+    font-size: 48px;
+    font-weight: 900;
+    margin-bottom: 16px;
+    text-transform: uppercase;
+    letter-spacing: 2px;
+}
+
+.game-over-reason {
+    font-size: 16px;
+    font-weight: 500;
+    line-height: 1.5;
+    opacity: 0.9;
+}
+
+.hidden {
+    display: none !important;
+}
+
+/* Modern Character Avatars */
+.avatar-scientist {
+    background: linear-gradient(135deg, #3b82f6 0%, #1d4ed8 100%);
+}
+
+.avatar-farmer {
+    background: linear-gradient(135deg, #10b981 0%, #047857 100%);
+}
+
+.avatar-planner {
+    background: linear-gradient(135deg, #8b5cf6 0%, #6d28d9 100%);
+}
+
+.avatar-community {
+    background: linear-gradient(135deg, #f59e0b 0%, #d97706 100%);
+}
+
+/* Sound Toggle */
+.sound-toggle {
+    position: absolute;
+    top: 150px;
+    right: 30px;
+    background: linear-gradient(135deg, rgba(15, 23, 42, 0.95) 0%, rgba(30, 41, 59, 0.92) 100%);
+    border: 1px solid rgba(139, 92, 246, 0.3);
+    border-radius: 12px;
+    padding: 8px 16px;
+    color: #8b5cf6;
+    font-size: 11px;
+    font-weight: 600;
+    cursor: pointer;
+    backdrop-filter: blur(20px);
+    z-index: 10;
+    transition: all 0.2s ease;
+}
+
+.sound-toggle:hover {
+    background: linear-gradient(135deg, rgba(139, 92, 246, 0.1) 0%, rgba(124, 58, 237, 0.1) 100%);
+}
+
+.sound-toggle.muted {
+    opacity: 0.5;
+}
+
+@media (max-width: 1024px) {
+    .status-hud {
+        grid-template-columns: 1fr;
+        gap: 12px;
+        top: 20px;
+        left: 20px;
+    }
+    
+    .status-meter {
+        min-width: 160px;
+        padding: 16px;
+    }
+    
+    .dialogue-box {
+        left: 20px;
+        right: 20px;
+        bottom: 20px;
+        padding: 20px;
+    }
+    
+    .game-title {
+        font-size: 48px;
+    }
+    
+    .choice-navigation {
+        flex-direction: column;
+        gap: 12px;
+    }
+    
+    .nav-button {
+        width: 100%;
+    }
+    
+    .data-panel {
+        width: 280px;
+        right: 20px;
+        top: 120px;
+    }
+    
+    .educational-popup {
+        width: 95%;
+        padding: 24px;
+    }
+    
+    .timeline-content, .credits-content {
+        padding: 20px;
+    }
+    
+    .timeline-title, .credits-title {
+        font-size: 36px;
+    }
+}
+</style>
+</head>
+<body>
+<div class="game-container">
+    <canvas id="gameCanvas" width="1200" height="700"></canvas>
+
+    <!-- Modern HUD -->
+    <div class="status-hud">
+        <div class="status-meter" id="air-meter">
+            <div class="status-label">
+                <div class="status-icon avatar-scientist">🌬️</div>
+                AIR QUALITY
+            </div>
+            <div class="status-bar"><div class="status-fill air" id="air-fill" style="width:100%"></div></div>
+            <div class="status-value" id="air-text">100%</div>
+        </div>
+        <div class="status-meter" id="energy-meter">
+            <div class="status-label">
+                <div class="status-icon avatar-farmer">⚡</div>
+                ENERGY USE
+            </div>
+            <div class="status-bar"><div class="status-fill energy" id="energy-fill" style="width:100%"></div></div>
+            <div class="status-value" id="energy-text">100%</div>
+        </div>
+        <div class="status-meter" id="community-meter">
+            <div class="status-label">
+                <div class="status-icon avatar-community">👥</div>
+                COMMUNITY
+            </div>
+            <div class="status-bar"><div class="status-fill community" id="community-fill" style="width:100%"></div></div>
+            <div class="status-value" id="community-text">100%</div>
+        </div>
+        <div class="status-meter" id="temperature-meter">
+            <div class="status-label">
+                <div class="status-icon avatar-planner">🌡️</div>
+                CLIMATE
+            </div>
+            <div class="status-bar"><div class="status-fill temperature" id="temperature-fill" style="width:50%"></div></div>
+            <div class="status-value" id="temperature-text">50%</div>
+        </div>
+    </div>
+
+    <div class="chapter-indicator" id="chapter-indicator">CHAPTER 1: MODIS WILDFIRE DETECTION</div>
+    <div class="difficulty-bar" id="difficulty-bar">DIFFICULTY: NORMAL</div>
+    
+    <!-- Data Panel Toggle -->
+    <div class="data-panel-toggle" id="data-panel-toggle">📊 DATA PANEL</div>
+    
+    <!-- Sound Toggle -->
+    <div class="sound-toggle" id="sound-toggle">🔊 SOUND</div>
+    
+    <!-- Data Panel -->
+    <div class="data-panel hidden" id="data-panel">
+        <h3>Terra Sensor Data</h3>
+        <div class="data-chart">
+            <div class="chart-label">Air Quality Index</div>
+            <div class="chart-bar">
+                <div class="chart-fill air" id="chart-air" style="width: 100%"></div>
+                <div class="chart-value" id="chart-air-value">Good</div>
+            </div>
+        </div>
+        <div class="data-chart">
+            <div class="chart-label">Wildfire Hotspots</div>
+            <div class="chart-bar">
+                <div class="chart-fill fire" id="chart-fire" style="width: 25%"></div>
+                <div class="chart-value" id="chart-fire-value">Low</div>
+            </div>
+        </div>
+        <div class="data-chart">
+            <div class="chart-label">Carbon Monoxide</div>
+            <div class="chart-bar">
+                <div class="chart-fill carbon" id="chart-carbon" style="width: 30%"></div>
+                <div class="chart-value" id="chart-carbon-value">Normal</div>
+            </div>
+        </div>
+        <div class="data-chart">
+            <div class="chart-label">Temperature Anomaly</div>
+            <div class="chart-bar">
+                <div class="chart-fill temp" id="chart-temp" style="width: 50%"></div>
+                <div class="chart-value" id="chart-temp-value">±0°C</div>
+            </div>
+        </div>
+    </div>
+
+    <div class="dialogue-box" id="dialogue-box">
+        <div class="speaker-info">
+            <div class="speaker-avatar avatar-scientist" id="speaker-avatar">🔬</div>
+            <div class="speaker-details">
+                <div class="speaker-name" id="speaker-name">DR. CHEN</div>
+                <div class="speaker-role" id="speaker-role">TERRA SCIENTIST</div>
+            </div>
+        </div>
+        <div class="dialogue-text" id="dialogue-text">Our <strong>MODIS</strong> sensor is detecting unusual heat signatures in the forest region. The data shows potential wildfire conditions developing rapidly. We need to make critical decisions about community response.</div>
+
+        <div class="choice-navigation" id="choice-navigation">
+            <button class="nav-button" id="prev-btn">← PREV</button>
+            <div class="choice-display">
+                <div class="choice-counter" id="choice-counter">CHOICE 1 OF 3</div>
+                <div class="current-choice">
+                    <div class="choice-text" id="current-choice-text">▶ Issue immediate evacuation orders based on satellite data</div>
+                    <div class="choice-impacts" id="choice-impacts">
+                        <span class="impact-positive">COM: +8</span>
+                        <span class="impact-negative">ENE: -5</span>
+                    </div>
+                </div>
+            </div>
+            <button class="nav-button" id="next-btn">NEXT →</button>
+        </div>
+
+        <button class="execute-button" id="execute-btn">▶ Execute Decision</button>
+    </div>
+
+    <div class="warning-overlay hidden" id="warning-overlay">⚠️ ENVIRONMENTAL CRISIS WARNING</div>
+
+    <!-- Educational Popup -->
+    <div class="educational-popup hidden" id="educational-popup">
+        <div class="popup-instrument" id="popup-instrument">🛰️</div>
+        <div class="popup-title" id="popup-title">MODIS</div>
+        <div class="popup-subtitle" id="popup-subtitle">Moderate Resolution Imaging Spectroradiometer</div>
+        <div class="popup-fact" id="popup-fact">
+            MODIS detects thermal anomalies and fire hot spots daily across the globe, providing critical data for wildfire detection and monitoring worldwide.
+        </div>
+        <div class="popup-sdg">
+            <div class="sdg-title">UN SDG CONNECTION</div>
+            <div class="sdg-text" id="popup-sdg-text">SDG 13: Climate Action - Using satellite data to monitor and respond to climate-related disasters.</div>
+        </div>
+        <div class="popup-buttons">
+            <a href="https://terra.nasa.gov/about/terra-instruments/modis" target="_blank" class="popup-btn">Learn More</a>
+            <button class="popup-btn secondary" id="popup-continue">Continue Mission</button>
+        </div>
+    </div>
+
+    <!-- Timeline Screen -->
+    <div class="timeline-screen hidden" id="timeline-screen">
+        <div class="timeline-content">
+            <div class="timeline-title">Terra's 25-Year Journey</div>
+            <div class="timeline-items">
+                <div class="timeline-item">
+                    <div class="timeline-year">1999</div>
+                    <div class="timeline-text">Terra launched as NASA's flagship Earth observing satellite, beginning humanity's most comprehensive view of our changing planet.</div>
+                </div>
+                <div class="timeline-item">
+                    <div class="timeline-year">2024</div>
+                    <div class="timeline-text">Over 25 years, Terra has collected 9,000+ days of continuous Earth data, revolutionizing our understanding of climate, weather, and environmental changes.</div>
+                </div>
+                <div class="timeline-item">
+                    <div class="timeline-year">TODAY</div>
+                    <div class="timeline-text">You will use Terra's legacy of data to make critical decisions for Earth's sustainable future. Every choice matters.</div>
+                </div>
+            </div>
+            <button class="continue-btn" id="timeline-continue">Begin Terra Mission</button>
+        </div>
+    </div>
+
+    <!-- Credits Screen -->
+    <div class="credits-screen hidden" id="credits-screen">
+        <div class="credits-content">
+            <div class="credits-title">About Terra Earth</div>
+            
+            <div class="credits-section">
+                <h3>Terra Mission & Instruments</h3>
+                <p>The Terra satellite, launched in 1999, carries five state-of-the-art instruments that work together to study Earth's land, oceans, air, ice, and energy budget. This game celebrates 25 years of continuous Earth observation.</p>
+                <div class="instrument-grid">
+                    <div class="instrument-card">
+                        <div class="instrument-name">MODIS</div>
+                        <div class="instrument-desc">Imaging Spectroradiometer for land, ocean, and atmospheric measurements</div>
+                    </div>
+                    <div class="instrument-card">
+                        <div class="instrument-name">MISR</div>
+                        <div class="instrument-desc">Multi-angle Imaging SpectroRadiometer for aerosol and cloud studies</div>
+                    </div>
+                    <div class="instrument-card">
+                        <div class="instrument-name">ASTER</div>
+                        <div class="instrument-desc">Advanced Spaceborne Thermal Emission and Reflection Radiometer</div>
+                    </div>
+                    <div class="instrument-card">
+                        <div class="instrument-name">CERES</div>
+                        <div class="instrument-desc">Clouds and Earth's Radiant Energy System instrument</div>
+                    </div>
+                    <div class="instrument-card">
+                        <div class="instrument-name">MOPITT</div>
+                        <div class="instrument-desc">Measurements of Pollution in the Troposphere</div>
+                    </div>
+                </div>
+            </div>
+            
+            <div class="credits-section">
+                <h3>Why 25 Years of Data Matter</h3>
+                <p>Terra's quarter-century of observations provides the longest continuous record of Earth's changing systems. This data is crucial for understanding climate patterns, monitoring environmental changes, and making informed decisions for sustainable development. The game demonstrates how satellite data informs real-world environmental policy and crisis response.</p>
+            </div>
+            
+            <div class="credits-section">
+                <h3>Awareness & Education</h3>
+                <p>This interactive experience raises awareness about NASA's Earth science missions and the critical role of satellite data in addressing global challenges. Each scenario connects to UN Sustainable Development Goals, showing how space-based observations contribute to planetary stewardship and sustainable development.</p>
+            </div>
+            
+            <div class="credits-section">
+                <h3>NASA Space Apps Challenge 2024</h3>
+                <p>Created for the NASA Space Apps Challenge, celebrating Terra's 25-year legacy of Earth observation. This game demonstrates the importance of long-term satellite missions for understanding and protecting our planet's future.</p>
+            </div>
+            
+            <button class="close-credits" id="close-credits">Return to Menu</button>
+        </div>
+    </div>
+
+    <!-- Replay Panel -->
+    <div class="replay-panel hidden" id="replay-panel">
+        <span style="color: rgba(148, 163, 184, 0.8); font-size: 11px; font-weight: 600;">REPLAY DECISIONS:</span>
+        <button class="replay-btn" id="replay-chapter-1">Ch.1</button>
+        <button class="replay-btn" id="replay-chapter-2">Ch.2</button>
+        <button class="replay-btn" id="replay-chapter-3">Ch.3</button>
+        <button class="replay-btn" id="replay-chapter-4">Ch.4</button>
+        <button class="replay-btn" id="replay-chapter-5">Ch.5</button>
+    </div>
+
+    <div class="game-over-screen hidden" id="game-over-screen">
+        <div class="game-over-content" id="game-over-content">
+            <div class="game-over-title" id="game-over-title">MISSION FAILED</div>
+            <div class="game-over-reason" id="game-over-reason">Environmental crisis detected</div>
+            <button class="start-btn" id="restart-btn">Try Again</button>
+        </div>
+    </div>
+
+    <div class="menu-screen" id="menu-screen">
+        <div class="menu-content">
+            <h1 class="game-title">TERRA EARTH</h1>
+            <p class="subtitle">NASA Earth Science Mission</p>
+            <button class="start-btn" id="start-btn">Begin Mission</button>
+            <button class="credits-btn" id="credits-btn">About Terra</button>
+            <p class="controls-hint">Navigate with ← → ENTER or mouse/touch</p>
+            <p class="mission-info">Use Terra satellite data to protect Earth and its communities.<br>Make critical decisions based on real NASA Earth observation technology.</p>
+            <div class="difficulty-selector">
+                <button class="difficulty-btn" id="difficulty-easy">EASY</button>
+                <button class="difficulty-btn selected" id="difficulty-normal">NORMAL</button>
+                <button class="difficulty-btn" id="difficulty-hard">HARD</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+// Game configuration
+const MISSION_TELEMETRY = {
+    AIR_START_PERCENT: 100,
+    ENERGY_START_PERCENT: 100,
+    COMMUNITY_START_PERCENT: 100,
+    TEMPERATURE_START_PERCENT: 50,
+};
+
+const DIFFICULTY_SETTINGS = {
+    easy: { multiplier: 0.6, drain: 0.005, uncertainty: 0 },
+    normal: { multiplier: 1.0, drain: 0.01, uncertainty: 0.05 },
+    hard: { multiplier: 1.8, drain: 0.02, uncertainty: 0.15 }
+};
+
+const canvas = document.getElementById('gameCanvas');
+const ctx = canvas.getContext('2d');
+ctx.imageSmoothingEnabled = false;
+const CANVAS_WIDTH = canvas.width, CANVAS_HEIGHT = canvas.height;
+
+let gameState = {
+    air: MISSION_TELEMETRY.AIR_START_PERCENT,
+    energy: MISSION_TELEMETRY.ENERGY_START_PERCENT,
+    community: MISSION_TELEMETRY.COMMUNITY_START_PERCENT,
+    temperature: MISSION_TELEMETRY.TEMPERATURE_START_PERCENT,
+    currentScene: 0,
+    currentChoiceIndex: 0,
+    gameStarted: false,
+    gameOver: false,
+    animationTime: 0,
+    clouds: [], 
+    dataStreams: [],
+    terraOrbit: { angle: 0, speed: 0.01 },
+    particles: [],
+    inTransition: false,
+    difficulty: 'normal',
+    difficultyMultiplier: 1.0,
+    baseDrain: 0.01,
+    uncertainty: 0.05,
+    survivalTime: 0,
+    soundEnabled: true,
+    decisionHistory: [],
+    failureStates: {
+        air: { threshold: 10, warned: false },
+        energy: { threshold: 5, warned: false },
+        community: { threshold: 15, warned: false },
+        temperature: { min: 5, max: 95, warned: false }
+    },
+    warningsActive: false
+};
+
+// Educational content for each instrument
+const instrumentData = {
+    modis: {
+        name: 'MODIS',
+        fullName: 'Moderate Resolution Imaging Spectroradiometer',
+        icon: '🛰️',
+        fact: 'MODIS detects thermal anomalies and fire hot spots daily across the globe, providing critical data for wildfire detection and monitoring worldwide.',
+        sdg: 'SDG 13: Climate Action - Using satellite data to monitor and respond to climate-related disasters.',
+        url: 'https://terra.nasa.gov/about/terra-instruments/modis'
+    },
+    misr: {
+        name: 'MISR',
+        fullName: 'Multi-angle Imaging SpectroRadiometer',
+        icon: '🌫️',
+        fact: 'MISR uses nine cameras pointing at different angles to study atmospheric aerosols, distinguishing between natural and human-made particles in our air.',
+        sdg: 'SDG 11: Sustainable Cities - Monitoring urban air quality and pollution sources.',
+        url: 'https://terra.nasa.gov/about/terra-instruments/misr'
+    },
+    aster: {
+        name: 'ASTER',
+        fullName: 'Advanced Spaceborne Thermal Emission and Reflection Radiometer',
+        icon: '🌿',
+        fact: 'ASTER creates detailed temperature maps of Earth\'s surface, revealing deforestation patterns and ecosystem changes at high resolution.',
+        sdg: 'SDG 15: Life on Land - Protecting forests and monitoring biodiversity loss.',
+        url: 'https://terra.nasa.gov/about/terra-instruments/aster'
+    },
+    ceres: {
+        name: 'CERES',
+        fullName: 'Clouds and Earth\'s Radiant Energy System',
+        icon: '☀️',
+        fact: 'CERES measures Earth\'s energy balance by tracking incoming solar energy and outgoing heat radiation, key to understanding climate change.',
+        sdg: 'SDG 13: Climate Action - Monitoring Earth\'s energy budget for climate science.',
+        url: 'https://terra.nasa.gov/about/terra-instruments/ceres'
+    },
+    mopitt: {
+        name: 'MOPITT',
+        fullName: 'Measurements of Pollution in the Troposphere',
+        icon: '💨',
+        fact: 'MOPITT tracks carbon monoxide pollution across the globe, helping identify emission sources and monitor air quality trends.',
+        sdg: 'SDG 3: Good Health - Monitoring air pollution that affects human respiratory health.',
+        url: 'https://terra.nasa.gov/about/terra-instruments/mopitt'
+    }
+};
+
+// Character and speaker definitions for modern UI
+const speakers = {
+    scientist: { 
+        name: 'DR. CHEN', 
+        role: 'TERRA SCIENTIST',
+        avatar: '🔬',
+        avatarClass: 'avatar-scientist'
+    },
+    farmer: { 
+        name: 'MARIA', 
+        role: 'SUSTAINABLE FARMER',
+        avatar: '🌱',
+        avatarClass: 'avatar-farmer'
+    },
+    planner: { 
+        name: 'JAMES', 
+        role: 'URBAN PLANNER',
+        avatar: '🗂️',
+        avatarClass: 'avatar-planner'
+    },
+    community: { 
+        name: 'ALEX', 
+        role: 'COMMUNITY LEADER',
+        avatar: '🤝',
+        avatarClass: 'avatar-community'
+    }
+};
+
+const scenes = [
+    {
+        chapter: "CHAPTER 1: MODIS WILDFIRE DETECTION",
+        title: 'Emergency Fire Response',
+        background: 'wildfire',
+        instrument: 'modis',
+        dialogue: "Our <strong>MODIS</strong> sensor is detecting unusual heat signatures in the forest region. The data shows potential wildfire conditions developing rapidly. We need to make critical decisions about community response.",
+        speaker: 'scientist',
+        choices: [
+            { text: "▶ Issue immediate evacuation orders based on satellite data", air: -3, energy: -5, community: 8, temperature: 5, next: 1 },
+            { text: "▶ Deploy firefighting resources to predicted fire path", air: -5, energy: -12, community: 5, temperature: -8, next: 1 },
+            { text: "▶ Monitor situation and prepare graduated response", air: -8, energy: -2, community: -5, temperature: 12, next: 1 }
+        ]
+    },
+    {
+        chapter: "CHAPTER 2: MISR POLLUTION TRACKING",
+        title: 'Air Quality Management',
+        background: 'pollution',
+        instrument: 'misr',
+        dialogue: "Our <strong>MISR</strong> multi-angle imaging is showing concerning aerosol patterns over the city. Industrial emissions are combining with atmospheric conditions to create dangerous air quality levels affecting thousands of residents.",
+        speaker: 'community',
+        choices: [
+            { text: '▶ Implement immediate industrial emission restrictions', air: 15, energy: -8, community: -5, temperature: -3, next: 2 },
+            { text: '▶ Issue public health advisories and distribute masks', air: 8, energy: -3, community: 12, temperature: 0, next: 2 },
+            { text: '▶ Focus resources on vulnerable population protection', air: 5, energy: -5, community: 18, temperature: -2, next: 2 }
+        ]
+    },
+    {
+        chapter: "CHAPTER 3: ASTER DEFORESTATION ALERT",
+        title: 'Forest Conservation Crisis',
+        background: 'deforestation',
+        instrument: 'aster',
+        dialogue: "<strong>ASTER</strong> thermal imaging reveals rapid deforestation in protected areas. The high-resolution data shows ecosystem disruption that could affect climate regulation and biodiversity for generations.",
+        speaker: 'farmer',
+        choices: [
+            { text: '▶ Implement immediate logging moratorium', air: 12, energy: -15, community: -12, temperature: -10, next: 3 },
+            { text: '▶ Create sustainable harvesting zones using satellite data', air: 8, energy: -5, community: 8, temperature: -5, next: 3 },
+            { text: '▶ Focus on reforestation and community education', air: 5, energy: -8, community: 15, temperature: -8, next: 3 }
+        ]
+    },
+    {
+        chapter: "CHAPTER 4: CERES ENERGY BALANCE",
+        title: 'Climate Energy Crisis',
+        background: 'climate',
+        instrument: 'ceres',
+        dialogue: "<strong>CERES</strong> data shows alarming changes in Earth's energy balance. Radiation patterns indicate accelerating climate change that requires immediate policy and community response.",
+        speaker: 'planner',
+        choices: [
+            { text: '▶ Launch massive renewable energy transition program', air: 8, energy: 20, community: -8, temperature: -15, next: 4 },
+            { text: '▶ Implement carbon pricing based on satellite monitoring', air: 5, energy: 12, community: -12, temperature: -10, next: 4 },
+            { text: '▶ Focus on community resilience and adaptation measures', air: 3, energy: 5, community: 18, temperature: -5, next: 4 }
+        ]
+    },
+    {
+        chapter: "CHAPTER 5: MOPITT CARBON CRISIS",
+        title: 'Carbon Monoxide Emergency',
+        background: 'carbon',
+        instrument: 'mopitt',
+        dialogue: "<strong>MOPITT</strong> sensors detect dangerous carbon monoxide levels from multiple sources. We're facing a public health emergency that requires coordinated response across all sectors.",
+        speaker: 'scientist',
+        choices: [
+            { text: '▶ Emergency shutdown of major CO sources', air: 20, energy: -20, community: -10, temperature: -8, next: 5 },
+            { text: '▶ Deploy air filtration systems in affected areas', air: 15, energy: -12, community: 12, temperature: 0, next: 5 },
+            { text: '▶ Mass evacuation of high-risk populations', air: 10, energy: -8, community: -15, temperature: 5, next: 5 }
+        ]
+    },
+    {
+        chapter: "CHAPTER 6: INTEGRATED RESPONSE",
+        title: 'Multi-Sensor Coordination',
+        background: 'satellite',
+        instrument: 'modis',
+        dialogue: "All <strong>Terra instruments</strong> are now feeding into our integrated Earth system model. We have comprehensive data but need to coordinate responses across multiple environmental challenges simultaneously.",
+        speaker: 'community',
+        choices: [
+            { text: '▶ Prioritize immediate human health protection', air: 12, energy: -10, community: 15, temperature: 0, next: 6 },
+            { text: '▶ Focus on long-term environmental sustainability', air: 8, energy: 15, community: -8, temperature: -15, next: 6 },
+            { text: '▶ Balance short-term and long-term needs', air: 10, energy: 5, community: 8, temperature: -8, next: 6 }
+        ]
+    },
+    {
+        chapter: "CHAPTER 7: COMMUNITY IMPLEMENTATION",
+        title: 'Local Action Networks',
+        background: 'community',
+        instrument: 'misr',
+        dialogue: "<strong>Terra data</strong> is now flowing to community leaders worldwide. Local implementation of Earth science insights is the key to global environmental resilience.",
+        speaker: 'farmer',
+        choices: [
+            { text: '▶ Establish community-based monitoring networks', air: 8, energy: 8, community: 18, temperature: -5, next: 7 },
+            { text: '▶ Create data-driven agricultural adaptation programs', air: 5, energy: 12, community: 12, temperature: -10, next: 7 },
+            { text: '▶ Build resilient infrastructure using satellite insights', air: 10, energy: -5, community: 8, temperature: -8, next: 7 }
+        ]
+    },
+    {
+        chapter: "CHAPTER 8: POLICY INTEGRATION",
+        title: 'Data-Driven Governance',
+        background: 'policy',
+        instrument: 'aster',
+        dialogue: "Governments worldwide are integrating <strong>Terra data</strong> into policy frameworks. The challenge is creating responsive governance systems that can act on real-time Earth observations.",
+        speaker: 'planner',
+        choices: [
+            { text: '▶ Mandate real-time environmental monitoring compliance', air: 15, energy: -8, community: -12, temperature: -12, next: 8 },
+            { text: '▶ Create incentive structures for data-driven decisions', air: 8, energy: 5, community: 8, temperature: -8, next: 8 },
+            { text: '▶ Focus on international cooperation and data sharing', air: 12, energy: 8, community: 15, temperature: -10, next: 8 }
+        ]
+    },
+    {
+        chapter: "CHAPTER 9: GLOBAL COORDINATION",
+        title: 'Planetary Stewardship',
+        background: 'global',
+        instrument: 'ceres',
+        dialogue: "<strong>Terra's 25+ years</strong> of Earth observation data has created an unprecedented understanding of our planet. The final challenge is coordinating global action based on this knowledge.",
+        speaker: 'scientist',
+        choices: [
+            { text: '▶ Launch global Earth monitoring and response network', air: 20, energy: 15, community: 12, temperature: -20, next: 9 },
+            { text: '▶ Focus on education and Earth science literacy', air: 8, energy: 5, community: 20, temperature: -10, next: 9 },
+            { text: '▶ Prioritize technology transfer to developing regions', air: 12, energy: 12, community: 15, temperature: -15, next: 9 }
+        ]
+    },
+    {
+        chapter: "CHAPTER 10: EARTH'S FUTURE",
+        title: 'Sustainable Planet',
+        background: 'future',
+        instrument: 'mopitt',
+        dialogue: "The <strong>Terra mission</strong> has provided humanity with the tools to understand and protect Earth. The choices we make now, informed by 25 years of satellite observations, will determine our planet's future.",
+        speaker: 'community',
+        choices: [
+            { text: '▶ Commit to comprehensive planetary stewardship', air: 15, energy: 20, community: 18, temperature: -20, next: -1 },
+            { text: '▶ Focus on resilient, adaptive communities', air: 12, energy: 15, community: 25, temperature: -15, next: -1 },
+            { text: '▶ Prioritize technological solutions and innovation', air: 18, energy: 25, community: 8, temperature: -18, next: -1 }
+        ]
+    }
+];
+
+// Sound effects (using Web Audio API for basic sound generation)
+let audioContext;
+let soundEnabled = true;
+
+function initAudio() {
+    try {
+        audioContext = new (window.AudioContext || window.webkitAudioContext)();
+    } catch(e) {
+        console.log('Web Audio API not supported');
+        soundEnabled = false;
+    }
+}
+
+function playSound(type, duration = 0.5) {
+    if (!soundEnabled || !audioContext || !gameState.soundEnabled) return;
+    
+    const oscillator = audioContext.createOscillator();
+    const gainNode = audioContext.createGain();
+    
+    oscillator.connect(gainNode);
+    gainNode.connect(audioContext.destination);
+    
+    switch(type) {
+        case 'fire':
+            oscillator.frequency.setValueAtTime(150, audioContext.currentTime);
+            oscillator.frequency.exponentialRampToValueAtTime(50, audioContext.currentTime + duration);
+            break;
+        case 'wind':
+            oscillator.frequency.setValueAtTime(200, audioContext.currentTime);
+            oscillator.frequency.setValueAtTime(180, audioContext.currentTime + duration/2);
+            break;
+        case 'alert':
+            oscillator.frequency.setValueAtTime(800, audioContext.currentTime);
+            oscillator.frequency.setValueAtTime(400, audioContext.currentTime + 0.1);
+            break;
+        case 'success':
+            oscillator.frequency.setValueAtTime(523, audioContext.currentTime);
+            oscillator.frequency.setValueAtTime(659, audioContext.currentTime + 0.1);
+            break;
+        case 'click':
+            oscillator.frequency.setValueAtTime(1000, audioContext.currentTime);
+            break;
+        default:
+            oscillator.frequency.setValueAtTime(440, audioContext.currentTime);
+    }
+    
+    gainNode.gain.setValueAtTime(0.1, audioContext.currentTime);
+    gainNode.gain.exponentialRampToValueAtTime(0.01, audioContext.currentTime + duration);
+    
+    oscillator.start(audioContext.currentTime);
+    oscillator.stop(audioContext.currentTime + duration);
+}
+
+function initModernElements() {
+    gameState.clouds = [];
+    gameState.dataStreams = [];
+    gameState.particles = [];
+    gameState.terraOrbit = { angle: 0, speed: 0.01 };
+    
+    // Initialize atmospheric elements
+    for (let i = 0; i < 15; i++) {
+        gameState.clouds.push({
+            x: Math.random() * CANVAS_WIDTH,
+            y: Math.random() * 200 + 50,
+            size: 30 + Math.random() * 50,
+            speed: 0.3 + Math.random() * 0.7,
+            opacity: 0.2 + Math.random() * 0.3,
+            type: Math.random() < 0.7 ? 'normal' : 'storm'
+        });
+    }
+    
+    // Initialize data streams
+    for (let i = 0; i < 25; i++) {
+        gameState.dataStreams.push({
+            x: Math.random() * CANVAS_WIDTH,
+            y: Math.random() * CANVAS_HEIGHT,
+            vx: (Math.random() - 0.5) * 2,
+            vy: (Math.random() - 0.5) * 2,
+            life: Math.random() * 200,
+            opacity: Math.random() * 0.8 + 0.2,
+            color: ['#3b82f6', '#10b981', '#06b6d4', '#8b5cf6'][Math.floor(Math.random() * 4)]
+        });
+    }
+    
+    // Initialize environmental particles
+    for (let i = 0; i < 40; i++) {
+        gameState.particles.push({
+            x: Math.random() * CANVAS_WIDTH,
+            y: Math.random() * CANVAS_HEIGHT,
+            vx: (Math.random() - 0.5) * 1.5,
+            vy: (Math.random() - 0.5) * 1.5,
+            life: Math.random() * 150,
+            maxLife: 150,
+            type: ['data', 'energy', 'pollution', 'signal'][Math.floor(Math.random() * 4)],
+            size: 2 + Math.random() * 4
+        });
+    }
+}
+
+function drawModernBackground(type) {
+    // Create sophisticated gradient backgrounds
+    const bgGradient = ctx.createLinearGradient(0, 0, CANVAS_WIDTH, CANVAS_HEIGHT);
+    
+    switch (type) {
+        case 'wildfire':
+            bgGradient.addColorStop(0, '#1e293b');
+            bgGradient.addColorStop(0.3, '#dc2626');
+            bgGradient.addColorStop(0.7, '#ea580c');
+            bgGradient.addColorStop(1, '#0f172a');
+            if (gameState.soundEnabled && gameState.animationTime % 300 === 0) playSound('fire', 1.0);
+            break;
+        case 'pollution':
+            bgGradient.addColorStop(0, '#374151');
+            bgGradient.addColorStop(0.5, '#6b7280');
+            bgGradient.addColorStop(1, '#1f2937');
+            break;
+        case 'deforestation':
+            bgGradient.addColorStop(0, '#065f46');
+            bgGradient.addColorStop(0.4, '#059669');
+            bgGradient.addColorStop(0.6, '#92400e');
+            bgGradient.addColorStop(1, '#1c1917');
+            break;
+        case 'climate':
+            bgGradient.addColorStop(0, '#1e3a8a');
+            bgGradient.addColorStop(0.5, '#3730a3');
+            bgGradient.addColorStop(1, '#0f172a');
+            if (gameState.soundEnabled && gameState.animationTime % 400 === 0) playSound('wind', 2.0);
+            break;
+        case 'carbon':
+            bgGradient.addColorStop(0, '#7c2d12');
+            bgGradient.addColorStop(0.5, '#991b1b');
+            bgGradient.addColorStop(1, '#1c1917');
+            break;
+        case 'satellite':
+            bgGradient.addColorStop(0, '#0c0a09');
+            bgGradient.addColorStop(0.3, '#1e1b4b');
+            bgGradient.addColorStop(0.7, '#0f172a');
+            bgGradient.addColorStop(1, '#000000');
+            break;
+        case 'community':
+            bgGradient.addColorStop(0, '#064e3b');
+            bgGradient.addColorStop(0.5, '#10b981');
+            bgGradient.addColorStop(1, '#0f172a');
+            break;
+        case 'policy':
+            bgGradient.addColorStop(0, '#1e3a8a');
+            bgGradient.addColorStop(0.5, '#1e40af');
+            bgGradient.addColorStop(1, '#1e293b');
+            break;
+        case 'global':
+            bgGradient.addColorStop(0, '#0c4a6e');
+            bgGradient.addColorStop(0.3, '#0284c7');
+            bgGradient.addColorStop(0.7, '#059669');
+            bgGradient.addColorStop(1, '#0f172a');
+            break;
+        case 'future':
+            bgGradient.addColorStop(0, '#581c87');
+            bgGradient.addColorStop(0.3, '#7c3aed');
+            bgGradient.addColorStop(0.7, '#10b981');
+            bgGradient.addColorStop(1, '#0f172a');
+            if (gameState.soundEnabled && gameState.animationTime % 500 === 0) playSound('success', 0.3);
+            break;
+        default:
+            bgGradient.addColorStop(0, '#0f172a');
+            bgGradient.addColorStop(1, '#1e293b');
+    }
+    
+    ctx.fillStyle = bgGradient;
+    ctx.fillRect(0, 0, CANVAS_WIDTH, CANVAS_HEIGHT);
+    
+    // Draw animated elements
+    drawClouds();
+    drawDataStreams();
+    drawTerraOrbit();
+    drawParticles();
+    
+    // Add scene-specific elements
+    drawSceneSpecificElements(type);
+}
+
+function drawClouds() {
+    gameState.clouds.forEach(cloud => {
+        cloud.x += cloud.speed;
+        if (cloud.x > CANVAS_WIDTH + cloud.size) {
+            cloud.x = -cloud.size;
+        }
+        
+        // Modern cloud rendering with gradients
+        const cloudGradient = ctx.createRadialGradient(
+            cloud.x, cloud.y, 0,
+            cloud.x, cloud.y, cloud.size
+        );
+        
+        if (cloud.type === 'storm') {
+            cloudGradient.addColorStop(0, `rgba(75, 85, 99, ${cloud.opacity})`);
+            cloudGradient.addColorStop(1, `rgba(55, 65, 81, ${cloud.opacity * 0.3})`);
+        } else {
+            cloudGradient.addColorStop(0, `rgba(203, 213, 225, ${cloud.opacity})`);
+            cloudGradient.addColorStop(1, `rgba(148, 163, 184, ${cloud.opacity * 0.3})`);
+        }
+        
+        ctx.fillStyle = cloudGradient;
+        ctx.beginPath();
+        ctx.arc(cloud.x, cloud.y, cloud.size, 0, Math.PI * 2);
+        ctx.fill();
+    });
+}
+
+function drawDataStreams() {
+    gameState.dataStreams.forEach(stream => {
+        stream.x += stream.vx;
+        stream.y += stream.vy;
+        stream.life--;
+        
+        if (stream.life <= 0) {
+            stream.life = 200;
+            stream.x = Math.random() * CANVAS_WIDTH;
+            stream.y = Math.random() * CANVAS_HEIGHT;
+            stream.vx = (Math.random() - 0.5) * 2;
+            stream.vy = (Math.random() - 0.5) * 2;
+        }
+        
+        // Wrap around screen
+        if (stream.x < 0) stream.x = CANVAS_WIDTH;
+        if (stream.x > CANVAS_WIDTH) stream.x = 0;
+        if (stream.y < 0) stream.y = CANVAS_HEIGHT;
+        if (stream.y > CANVAS_HEIGHT) stream.y = 0;
+        
+        // Draw data point
+        const alpha = (stream.life / 200) * stream.opacity;
+        ctx.fillStyle = stream.color + Math.floor(alpha * 255).toString(16).padStart(2, '0');
+        ctx.fillRect(stream.x - 1, stream.y - 1, 3, 3);
+        
+        // Draw connection lines to nearby streams
+        gameState.dataStreams.forEach(other => {
+            const dx = stream.x - other.x;
+            const dy = stream.y - other.y;
+            const distance = Math.sqrt(dx * dx + dy * dy);
+            
+            if (distance < 100 && distance > 0) {
+                const lineAlpha = (1 - distance / 100) * 0.1;
+                ctx.strokeStyle = stream.color + Math.floor(lineAlpha * 255).toString(16).padStart(2, '0');
+                ctx.lineWidth = 1;
+                ctx.beginPath();
+                ctx.moveTo(stream.x, stream.y);
+                ctx.lineTo(other.x, other.y);
+                ctx.stroke();
+            }
+        });
+    });
+}
+
+function drawTerraOrbit() {
+    // Update Terra satellite position
+    gameState.terraOrbit.angle += gameState.terraOrbit.speed;
+    
+    const orbitCenterX = CANVAS_WIDTH / 2;
+    const orbitCenterY = CANVAS_HEIGHT / 2;
+    const orbitRadius = 180;
+    
+    // Draw Earth
+    const earthGradient = ctx.createRadialGradient(
+        orbitCenterX, orbitCenterY, 0,
+        orbitCenterX, orbitCenterY, 80
+    );
+    earthGradient.addColorStop(0, '#3b82f6');
+    earthGradient.addColorStop(0.7, '#1e40af');
+    earthGradient.addColorStop(1, '#1e3a8a');
+    
+    ctx.fillStyle = earthGradient;
+    ctx.beginPath();
+    ctx.arc(orbitCenterX, orbitCenterY, 80, 0, Math.PI * 2);
+    ctx.fill();
+    
+    // Draw continents
+    ctx.fillStyle = '#10b981';
+    ctx.fillRect(orbitCenterX - 25, orbitCenterY - 15, 30, 20);
+    ctx.fillRect(orbitCenterX + 10, orbitCenterY + 5, 25, 15);
+    
+    // Draw orbit path
+    ctx.strokeStyle = 'rgba(59, 130, 246, 0.2)';
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    ctx.arc(orbitCenterX, orbitCenterY, orbitRadius, 0, Math.PI * 2);
+    ctx.stroke();
+    
+    // Calculate Terra position
+    const terraX = orbitCenterX + Math.cos(gameState.terraOrbit.angle) * orbitRadius;
+    const terraY = orbitCenterY + Math.sin(gameState.terraOrbit.angle) * (orbitRadius * 0.3);
+    
+    // Check if satellite is behind Earth based on visual perspective
+    // Since the orbit is flattened vertically, satellite appears behind Earth when it's in the bottom half
+    // simple angle-based fix
+    // viewer above canvas
+    // viewer below canvas (so the back side is hidden correctly)
+    const camX = orbitCenterX;
+    const camY = orbitCenterY + 1000;
+
+
+    const sx = terraX;
+    const sy = terraY;
+
+    const cx = orbitCenterX;
+    const cy = orbitCenterY;
+    const r  = 80;
+
+    const vx = sx - camX;
+    const vy = sy - camY;
+    const denom = vx*vx + vy*vy;
+
+    let t = 0;
+    if (denom !== 0) {
+      t = ((cx - camX)*vx + (cy - camY)*vy) / denom;
+    }
+
+    const closestX = camX + t * vx;
+    const closestY = camY + t * vy;
+
+    const dx = closestX - cx;
+    const dy = closestY - cy;   
+    const dist2 = dx*dx + dy*dy;
+
+    // Now: hidden only when behind Earth
+    // occluded only when Earth blocks Terra from the viewer
+    const isBehindEarth = (t > 0 && t < 1 && dist2 < r*r);
+
+
+    
+    if (!isBehindEarth) {
+        // Draw Terra satellite (only when in front of Earth)
+        const satelliteSize = 12;
+        
+        // Satellite body
+        ctx.fillStyle = '#e5e7eb';
+        ctx.fillRect(terraX - satelliteSize/2, terraY - satelliteSize/3, satelliteSize, satelliteSize/1.5);
+        
+        // Solar panels
+        ctx.fillStyle = '#1e40af';
+        ctx.fillRect(terraX - satelliteSize*0.8, terraY - satelliteSize/4, satelliteSize/4, satelliteSize*0.8);
+        ctx.fillRect(terraX + satelliteSize*0.6, terraY - satelliteSize/4, satelliteSize/4, satelliteSize*0.8);
+        
+        // Communication beam to Earth
+        ctx.strokeStyle = '#10b98130';
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.moveTo(terraX, terraY);
+        ctx.lineTo(orbitCenterX, orbitCenterY);
+        ctx.stroke();
+        
+        // Add Terra label
+        ctx.fillStyle = '#10b981';
+        ctx.font = '10px Inter';
+        ctx.textAlign = 'center';
+        ctx.fillText('TERRA', terraX, terraY - 20);
+    }
+}
+
+function drawParticles() {
+    gameState.particles.forEach(particle => {
+        particle.x += particle.vx;
+        particle.y += particle.vy;
+        particle.life--;
+        
+        if (particle.life <= 0) {
+            particle.life = particle.maxLife;
+            particle.x = Math.random() * CANVAS_WIDTH;
+            particle.y = Math.random() * CANVAS_HEIGHT;
+        }
+        
+        // Bounce off edges
+        if (particle.x <= 0 || particle.x >= CANVAS_WIDTH) particle.vx *= -1;
+        if (particle.y <= 0 || particle.y >= CANVAS_HEIGHT) particle.vy *= -1;
+        
+        const alpha = particle.life / particle.maxLife;
+        
+        switch (particle.type) {
+            case 'data':
+                ctx.fillStyle = `rgba(59, 130, 246, ${alpha * 0.8})`;
+                break;
+            case 'energy':
+                ctx.fillStyle = `rgba(251, 191, 36, ${alpha * 0.8})`;
+                break;
+            case 'pollution':
+                ctx.fillStyle = `rgba(239, 68, 68, ${alpha * 0.6})`;
+                break;
+            case 'signal':
+                ctx.fillStyle = `rgba(16, 185, 129, ${alpha * 0.8})`;
+                break;
+        }
+        
+        ctx.beginPath();
+        ctx.arc(particle.x, particle.y, particle.size * alpha, 0, Math.PI * 2);
+        ctx.fill();
+    });
+}
+
+function drawSceneSpecificElements(type) {
+    const time = gameState.animationTime * 0.01;
+    
+    switch (type) {
+        case 'wildfire':
+            // Draw heat signatures
+            for (let i = 0; i < 8; i++) {
+                const heatX = 200 + i * 120;
+                const heatY = 400 + Math.sin(time + i) * 20;
+                const intensity = 0.5 + Math.sin(time * 2 + i) * 0.3;
+                
+                const heatGradient = ctx.createRadialGradient(heatX, heatY, 0, heatX, heatY, 40);
+                heatGradient.addColorStop(0, `rgba(239, 68, 68, ${intensity})`);
+                heatGradient.addColorStop(0.5, `rgba(249, 115, 22, ${intensity * 0.7})`);
+                heatGradient.addColorStop(1, `rgba(251, 191, 36, ${intensity * 0.3})`);
+                
+                ctx.fillStyle = heatGradient;
+                ctx.beginPath();
+                ctx.arc(heatX, heatY, 40, 0, Math.PI * 2);
+                ctx.fill();
+            }
+            break;
+            
+        case 'future':
+            // Draw renewable energy visualization
+            for (let i = 0; i < 6; i++) {
+                const windX = 100 + i * 180;
+                const windY = 500;
+                
+                // Wind turbine
+                ctx.fillStyle = '#e5e7eb';
+                ctx.fillRect(windX, windY - 80, 4, 80);
+                
+                // Rotating blades
+                const bladeAngle = time * 3 + i;
+                for (let j = 0; j < 3; j++) {
+                    const angle = bladeAngle + j * Math.PI * 2 / 3;
+                    const bladeEndX = windX + Math.cos(angle) * 25;
+                    const bladeEndY = windY - 80 + Math.sin(angle) * 25;
+                    
+                    ctx.strokeStyle = '#f3f4f6';
+                    ctx.lineWidth = 3;
+                    ctx.beginPath();
+                    ctx.moveTo(windX + 2, windY - 80);
+                    ctx.lineTo(bladeEndX, bladeEndY);
+                    ctx.stroke();
+                }
+            }
+            break;
+    }
+}
+
+function updateDataPanel() {
+    // Update data visualization based on current game state
+    const airValue = gameState.air;
+    const fireRisk = Math.max(0, 100 - gameState.temperature);
+    const carbonLevel = Math.max(0, 100 - gameState.air);
+    const tempAnomaly = Math.abs(gameState.temperature - 50);
+    
+    // Apply uncertainty for hard mode
+    const uncertainty = gameState.uncertainty;
+    const airDisplay = Math.max(0, Math.min(100, airValue + (Math.random() - 0.5) * uncertainty * 100));
+    const fireDisplay = Math.max(0, Math.min(100, fireRisk + (Math.random() - 0.5) * uncertainty * 100));
+    const carbonDisplay = Math.max(0, Math.min(100, carbonLevel + (Math.random() - 0.5) * uncertainty * 100));
+    const tempDisplay = Math.max(0, Math.min(100, tempAnomaly + (Math.random() - 0.5) * uncertainty * 50));
+    
+    document.getElementById('chart-air').style.width = airDisplay + '%';
+    document.getElementById('chart-fire').style.width = fireDisplay + '%';
+    document.getElementById('chart-carbon').style.width = carbonDisplay + '%';
+    document.getElementById('chart-temp').style.width = tempDisplay + '%';
+    
+    // Update labels
+    document.getElementById('chart-air-value').textContent = airDisplay > 80 ? 'Good' : airDisplay > 50 ? 'Fair' : 'Poor';
+    document.getElementById('chart-fire-value').textContent = fireDisplay < 30 ? 'Low' : fireDisplay < 70 ? 'Medium' : 'High';
+    document.getElementById('chart-carbon-value').textContent = carbonDisplay < 40 ? 'Normal' : carbonDisplay < 70 ? 'High' : 'Critical';
+    document.getElementById('chart-temp-value').textContent = `${tempDisplay > 50 ? '+' : '±'}${Math.round(tempDisplay/10)}°C`;
+}
+
+function showEducationalPopup() {
+    const scene = scenes[gameState.currentScene];
+    if (!scene || !scene.instrument) return;
+    
+    const instrument = instrumentData[scene.instrument];
+    if (!instrument) return;
+    
+    document.getElementById('popup-instrument').textContent = instrument.icon;
+    document.getElementById('popup-title').textContent = instrument.name;
+    document.getElementById('popup-subtitle').textContent = instrument.fullName;
+    document.getElementById('popup-fact').textContent = instrument.fact;
+    document.getElementById('popup-sdg-text').textContent = instrument.sdg;
+    
+    // Update learn more link
+    const learnMoreBtn = document.querySelector('.educational-popup .popup-btn[href]');
+    if (learnMoreBtn) {
+        learnMoreBtn.href = instrument.url;
+    }
+    
+    document.getElementById('educational-popup').classList.remove('hidden');
+    playSound('alert', 0.3);
+}
+
+function updateSpeakerDisplay() {
+    const scene = scenes[gameState.currentScene];
+    if (!scene) return;
+    
+    const speaker = speakers[scene.speaker];
+    
+    document.getElementById('speaker-avatar').textContent = speaker.avatar;
+    document.getElementById('speaker-avatar').className = `speaker-avatar ${speaker.avatarClass}`;
+    document.getElementById('speaker-name').textContent = speaker.name;
+    document.getElementById('speaker-role').textContent = speaker.role;
+}
+
+function updateUI() {
+    const meters = ['air', 'energy', 'community', 'temperature'];
+    let criticalWarnings = false;
+    
+    meters.forEach(meter => {
+        const value = Math.max(0, gameState[meter]);
+        const fill = document.getElementById(`${meter}-fill`);
+        const text = document.getElementById(`${meter}-text`);
+        const meterElement = document.getElementById(`${meter}-meter`);
+        
+        fill.style.width = Math.max(0, value) + '%';
+        text.textContent = Math.round(value) + '%';
+        
+        // Check for critical states
+        let isCritical = false;
+        if (meter === 'temperature') {
+            if (value >= gameState.failureStates.temperature.max || value <= gameState.failureStates.temperature.min) {
+                isCritical = true;
+            }
+        } else {
+            const threshold = gameState.failureStates[meter]?.threshold || 0;
+            if (value <= threshold) isCritical = true;
+        }
+        
+        if (isCritical) {
+            meterElement.classList.add('critical');
+            criticalWarnings = true;
+            if (gameState.soundEnabled && gameState.animationTime % 180 === 0) {
+                playSound('alert', 0.2);
+            }
+        } else {
+            meterElement.classList.remove('critical');
+        }
+    });
+    
+    // Update warning overlay
+    gameState.warningsActive = criticalWarnings;
+    const warningOverlay = document.getElementById('warning-overlay');
+    if (criticalWarnings) {
+        warningOverlay.classList.remove('hidden');
+    } else {
+        warningOverlay.classList.add('hidden');
+    }
+    
+    // Update difficulty display
+    document.getElementById('difficulty-bar').textContent = `DIFFICULTY: ${gameState.difficulty.toUpperCase()}`;
+    
+    // Update data panel if visible
+    if (!document.getElementById('data-panel').classList.contains('hidden')) {
+        updateDataPanel();
+    }
+}
+
+function updateChoiceDisplay() {
+    const scene = scenes[gameState.currentScene];
+    if (!scene) return;
+    
+    const choice = scene.choices[gameState.currentChoiceIndex];
+    
+    document.getElementById('choice-counter').textContent = 
+        `CHOICE ${gameState.currentChoiceIndex + 1} OF ${scene.choices.length}`;
+    document.getElementById('current-choice-text').textContent = choice.text;
+    
+    // Show impact preview
+    const impactsContainer = document.getElementById('choice-impacts');
+    impactsContainer.innerHTML = '';
+    
+    const impacts = [
+        { key: 'air', label: 'AIR', value: Math.round(choice.air * gameState.difficultyMultiplier) },
+        { key: 'energy', label: 'ENE', value: Math.round(choice.energy * gameState.difficultyMultiplier) },
+        { key: 'community', label: 'COM', value: Math.round(choice.community * gameState.difficultyMultiplier) },
+        { key: 'temperature', label: 'CLI', value: Math.round(choice.temperature * gameState.difficultyMultiplier) }
+    ];
+    
+    impacts.forEach(impact => {
+        if (impact.value !== 0) {
+            const span = document.createElement('span');
+            span.className = impact.value > 0 ? 'impact-positive' : 'impact-negative';
+            span.textContent = `${impact.label}: ${impact.value > 0 ? '+' : ''}${impact.value}`;
+            impactsContainer.appendChild(span);
+        }
+    });
+    
+    // Update navigation buttons
+    document.getElementById('prev-btn').disabled = gameState.currentChoiceIndex === 0;
+    document.getElementById('next-btn').disabled = gameState.currentChoiceIndex === scene.choices.length - 1;
+}
+
+function checkFailureConditions() {
+    const { air, energy, community, temperature } = gameState;
+    
+    if (air <= 0) {
+        return { 
+            failed: true, 
+            reason: "AIR QUALITY CRISIS", 
+            message: "Air pollution has reached deadly levels. Environmental mission failed." 
+        };
+    }
+    
+    if (energy <= 0) {
+        return { 
+            failed: true, 
+            reason: "ENERGY SYSTEM COLLAPSE", 
+            message: "Critical energy infrastructure has failed. Communities cannot sustain operations." 
+        };
+    }
+    
+    if (community <= 0) {
+        return { 
+            failed: true, 
+            reason: "COMMUNITY BREAKDOWN", 
+            message: "Social systems have collapsed. Mission to protect Earth's communities failed." 
+        };
+    }
+    
+    if (temperature >= 99) {
+        return { 
+            failed: true, 
+            reason: "RUNAWAY CLIMATE CHANGE", 
+            message: "Global temperature has risen beyond recovery. Climate mission failed." 
+        };
+    }
+    
+    if (temperature <= 1) {
+        return { 
+            failed: true, 
+            reason: "CLIMATE SYSTEM FAILURE", 
+            message: "Earth's climate system has destabilized. Mission failed." 
+        };
+    }
+    
+    return { failed: false };
+}
+
+function selectChoice(choice) {
+    // Record decision in history
+    gameState.decisionHistory.push({
+        chapter: gameState.currentScene + 1,
+        choice: choice.text,
+        impacts: {
+            air: choice.air * gameState.difficultyMultiplier,
+            energy: choice.energy * gameState.difficultyMultiplier,
+            community: choice.community * gameState.difficultyMultiplier,
+            temperature: choice.temperature * gameState.difficultyMultiplier
+        }
+    });
+    
+    // Apply difficulty multiplier to choice effects
+    const multiplier = gameState.difficultyMultiplier;
+    
+    gameState.air = Math.max(0, Math.min(100, gameState.air + (choice.air * multiplier)));
+    gameState.energy = Math.max(0, Math.min(100, gameState.energy + (choice.energy * multiplier)));
+    gameState.community = Math.max(0, Math.min(100, gameState.community + (choice.community * multiplier)));
+    gameState.temperature = Math.max(0, Math.min(100, gameState.temperature + (choice.temperature * multiplier)));
+    
+    updateUI();
+    playSound('click', 0.2);
+    
+    // Check for immediate failure
+    const failure = checkFailureConditions();
+    if (failure.failed) {
+        setTimeout(() => endGame(failure), 500);
+        return;
+    }
+    
+    // Advance to next scene
+    gameState.inTransition = true;
+    setTimeout(() => {
+        if (typeof choice.next === 'number' && choice.next >= 0) {
+            gameState.currentScene = choice.next;
+        } else if (gameState.currentScene < scenes.length - 1) {
+            gameState.currentScene++;
+        } else {
+            // Completed all scenes successfully
+            endGame();
+            return;
+        }
+        
+        gameState.currentChoiceIndex = 0;
+        gameState.inTransition = false;
+        renderScene();
+        updateChoiceDisplay();
+        updateUI();
+        
+        // Show educational popup for new chapter
+        showEducationalPopup();
+    }, 800);
+}
+
+function endGame(failure = null) {
+    gameState.gameOver = true;
+    
+    if (failure) {
+        // Game Over - Show failure screen
+        document.getElementById('game-over-title').textContent = 'MISSION FAILED';
+        document.getElementById('game-over-reason').textContent = failure.message;
+        document.getElementById('game-over-screen').classList.remove('hidden');
+        document.getElementById('game-over-screen').style.color = '#ef4444';
+        playSound('alert', 1.0);
+    } else {
+        // Success - Show victory screen with Terra celebration
+        const finalScore = computeFinalScore();
+        let rank = '';
+        
+        if (finalScore >= 85) rank = 'EARTH GUARDIAN';
+        else if (finalScore >= 70) rank = 'ENVIRONMENTAL LEADER';
+        else if (finalScore >= 55) rank = 'ECO STEWARD';
+        else rank = 'EARTH ADVOCATE';
+        
+        document.getElementById('game-over-title').textContent = 'TERRA MISSION SUCCESS!';
+        document.getElementById('game-over-reason').innerHTML = 
+            `You used Terra's <strong>25 years of data</strong> to build a sustainable future!<br>Final Score: ${finalScore}/100 - ${rank}<br><em>Celebrating 25 years of Earth observation excellence!</em>`;
+        document.getElementById('game-over-screen').classList.remove('hidden');
+        document.getElementById('game-over-screen').style.color = '#10b981';
+        
+        // Show replay panel
+        document.getElementById('replay-panel').classList.remove('hidden');
+        playSound('success', 1.5);
+    }
+    
+    document.getElementById('choice-navigation').style.display = 'none';
+    document.getElementById('execute-btn').style.display = 'none';
+}
+
+function computeFinalScore() {
+    const a = Math.max(0, gameState.air);
+    const e = Math.max(0, gameState.energy);
+    const c = Math.max(0, gameState.community);
+    const t = Math.max(0, 100 - Math.abs(50 - gameState.temperature)); // Temperature best around 50
+    
+    return Math.round((a * 0.25 + e * 0.25 + c * 0.3 + t * 0.2));
+}
+
+function renderScene() {
+    if (!gameState.gameStarted) return;
+    
+    const scene = scenes[gameState.currentScene];
+    if (!scene) return;
+    
+    // Clear canvas and draw background
+    drawModernBackground(scene.background);
+    
+    // Update UI elements
+    document.getElementById('chapter-indicator').textContent = scene.chapter;
+    document.getElementById('dialogue-text').innerHTML = scene.dialogue;
+    
+    // Update speaker display
+    updateSpeakerDisplay();
+}
+
+function nextChoice() {
+    const scene = scenes[gameState.currentScene];
+    if (scene && gameState.currentChoiceIndex < scene.choices.length - 1) {
+        gameState.currentChoiceIndex++;
+        updateChoiceDisplay();
+        playSound('click', 0.1);
+    }
+}
+
+function prevChoice() {
+    if (gameState.currentChoiceIndex > 0) {
+        gameState.currentChoiceIndex--;
+        updateChoiceDisplay();
+        playSound('click', 0.1);
+    }
+}
+
+function executeChoice() {
+    if (gameState.gameOver || gameState.inTransition) return;
+    
+    const scene = scenes[gameState.currentScene];
+    if (!scene) return;
+    
+    const choice = scene.choices[gameState.currentChoiceIndex];
+    selectChoice(choice);
+}
+
+function resetGame() {
+    gameState.air = MISSION_TELEMETRY.AIR_START_PERCENT;
+    gameState.energy = MISSION_TELEMETRY.ENERGY_START_PERCENT;
+    gameState.community = MISSION_TELEMETRY.COMMUNITY_START_PERCENT;
+    gameState.temperature = MISSION_TELEMETRY.TEMPERATURE_START_PERCENT;
+    gameState.currentScene = 0;
+    gameState.currentChoiceIndex = 0;
+    gameState.gameStarted = false;
+    gameState.gameOver = false;
+    gameState.survivalTime = 0;
+    gameState.animationTime = 0;
+    gameState.decisionHistory = [];
+    
+    // Reset UI
+    document.getElementById('choice-navigation').style.display = 'flex';
+    document.getElementById('execute-btn').style.display = 'block';
+    document.getElementById('game-over-screen').classList.add('hidden');
+    document.getElementById('replay-panel').classList.add('hidden');
+    document.getElementById('menu-screen').classList.remove('hidden');
+    document.getElementById('educational-popup').classList.add('hidden');
+    document.getElementById('timeline-screen').classList.add('hidden');
+    
+    updateUI();
+    updateChoiceDisplay();
+}
+
+function startGame() {
+    // Show timeline first
+    document.getElementById('menu-screen').classList.add('hidden');
+    document.getElementById('timeline-screen').classList.remove('hidden');
+}
+
+function beginMission() {
+    document.getElementById('timeline-screen').classList.add('hidden');
+    gameState.gameStarted = true;
+    gameState.gameOver = false;
+    
+    initModernElements();
+    initAudio();
+    renderScene();
+    updateChoiceDisplay();
+    updateUI();
+    
+    // Show first educational popup after a brief delay
+    setTimeout(() => {
+        showEducationalPopup();
+    }, 1000);
+}
+
+function setDifficulty(difficulty) {
+    gameState.difficulty = difficulty;
+    const settings = DIFFICULTY_SETTINGS[difficulty];
+    gameState.difficultyMultiplier = settings.multiplier;
+    gameState.baseDrain = settings.drain;
+    gameState.uncertainty = settings.uncertainty;
+    
+    // Update UI to show selected difficulty
+    document.querySelectorAll('.difficulty-btn').forEach(btn => {
+        btn.classList.remove('selected');
+    });
+    
+    document.getElementById(`difficulty-${difficulty}`).classList.add('selected');
+    playSound('click', 0.1);
+}
+
+function toggleDataPanel() {
+    const panel = document.getElementById('data-panel');
+    const isHidden = panel.classList.contains('hidden');
+    
+    if (isHidden) {
+        panel.classList.remove('hidden');
+        updateDataPanel();
+    } else {
+        panel.classList.add('hidden');
+    }
+    
+    playSound('click', 0.1);
+}
+
+function toggleSound() {
+    gameState.soundEnabled = !gameState.soundEnabled;
+    const toggle = document.getElementById('sound-toggle');
+    
+    if (gameState.soundEnabled) {
+        toggle.textContent = '🔊 SOUND';
+        toggle.classList.remove('muted');
+    } else {
+        toggle.textContent = '🔇 MUTED';
+        toggle.classList.add('muted');
+    }
+}
+
+function showCredits() {
+    document.getElementById('credits-screen').classList.remove('hidden');
+    playSound('click', 0.1);
+}
+
+function closeCredits() {
+    document.getElementById('credits-screen').classList.add('hidden');
+    playSound('click', 0.1);
+}
+
+function replayChapter(chapterNum) {
+    // Reset to specific chapter
+    gameState.currentScene = chapterNum - 1;
+    gameState.currentChoiceIndex = 0;
+    gameState.inTransition = false;
+    gameState.gameOver = false;
+    
+    // Reset UI elements
+    document.getElementById('game-over-screen').classList.add('hidden');
+    document.getElementById('replay-panel').classList.add('hidden');
+    document.getElementById('choice-navigation').style.display = 'flex';
+    document.getElementById('execute-btn').style.display = 'block';
+    
+    renderScene();
+    updateChoiceDisplay();
+    updateUI();
+    showEducationalPopup();
+    
+    playSound('click', 0.2);
+}
+
+// Game loop
+function gameLoop() {
+    gameState.animationTime++;
+    
+    if (gameState.gameStarted && !gameState.gameOver) {
+        // Environmental degradation over time
+        const drainRate = gameState.baseDrain;
+        
+        gameState.air = Math.max(0, gameState.air - drainRate * 0.7);
+        gameState.energy = Math.max(0, gameState.energy - drainRate * 0.5);
+        
+        // Increase mission time
+        gameState.survivalTime++;
+        
+        // Check for failure every few seconds
+        if (gameState.animationTime % 60 === 0) {
+            const failure = checkFailureConditions();
+            if (failure.failed) {
+                endGame(failure);
+                return;
+            }
+        }
+        
+        updateUI();
+        renderScene();
+    }
+    
+    requestAnimationFrame(gameLoop);
+}
+
+// Event listeners
+window.addEventListener('keydown', (e) => {
+    if (!gameState.gameStarted || gameState.inTransition || gameState.gameOver) return;
+    
+    if (e.key === 'ArrowLeft') {
+        e.preventDefault();
+        prevChoice();
+    } else if (e.key === 'ArrowRight') {
+        e.preventDefault();
+        nextChoice();
+    } else if (e.key === 'Enter') {
+        e.preventDefault();
+        executeChoice();
+    }
+});
+
+// UI Event Listeners
+document.getElementById('prev-btn').addEventListener('click', prevChoice);
+document.getElementById('next-btn').addEventListener('click', nextChoice);
+document.getElementById('execute-btn').addEventListener('click', executeChoice);
+document.getElementById('start-btn').addEventListener('click', startGame);
+document.getElementById('restart-btn').addEventListener('click', resetGame);
+document.getElementById('timeline-continue').addEventListener('click', beginMission);
+document.getElementById('credits-btn').addEventListener('click', showCredits);
+document.getElementById('close-credits').addEventListener('click', closeCredits);
+
+// Educational popup listeners
+document.getElementById('popup-continue').addEventListener('click', () => {
+    document.getElementById('educational-popup').classList.add('hidden');
+    playSound('click', 0.1);
+});
+
+// Data panel toggle
+document.getElementById('data-panel-toggle').addEventListener('click', toggleDataPanel);
+
+// Sound toggle
+document.getElementById('sound-toggle').addEventListener('click', toggleSound);
+
+// Difficulty selection
+document.getElementById('difficulty-easy').addEventListener('click', () => setDifficulty('easy'));
+document.getElementById('difficulty-normal').addEventListener('click', () => setDifficulty('normal'));
+document.getElementById('difficulty-hard').addEventListener('click', () => setDifficulty('hard'));
+
+// Replay chapter buttons
+for (let i = 1; i <= 5; i++) {
+    const btn = document.getElementById(`replay-chapter-${i}`);
+    if (btn) {
+        btn.addEventListener('click', () => replayChapter(i));
+    }
+}
+
+// Initialize the game
+initModernElements();
+updateChoiceDisplay();
+updateUI();
+renderScene();
+setDifficulty('normal'); // Default difficulty
+
+// Start the game loop
+requestAnimationFrame(gameLoop);
+</script>
+</body>
+</html>
